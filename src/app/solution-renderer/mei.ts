@@ -57,24 +57,30 @@ export function toMei(result: CompleteChord[], prefix: string) {
     });
   };
 
-  const layer = (staff: number, voice: number, stem: string, n: number) => el('layer', { n }, ...result.map((chord, i) => note(chord.voices[voice], staff, voice, i, stem)));
+  // One measure per chord, with invisible barlines, so Verovio can wrap the score onto multiple systems
+  const measure = (chord: CompleteChord, i: number) => el('measure', { n: i + 1, right: i === result.length - 1 ? 'end' : 'invis' },
+    el('staff', { n: 1 },
+      el('layer', { n: 1 }, note(chord.voices[0], 1, 0, i, 'up')),
+      el('layer', { n: 2 }, note(chord.voices[1], 1, 1, i, 'down')),
+    ),
+    el('staff', { n: 2 },
+      el('layer', { n: 1 }, note(chord.voices[2], 2, 2, i, 'up')),
+      el('layer', { n: 2 }, note(chord.voices[3], 2, 3, i, 'down')),
+    ),
+    el('harm', { tstamp: 1, staff: 2, place: 'below' }, label(chord)),
+  );
 
   const mei = el('mei', { xmlns: 'http://www.music-encoding.org/ns/mei', meiversion: '5.0' },
     el('meiHead', {}, el('fileDesc', {}, el('titleStmt', {}, el('title')), el('pubStmt'))),
     el('music', {}, el('body', {}, el('mdiv', {}, el('score', {},
-      el('scoreDef', { 'key.sig': keySignature(scale) },
+      // measures are only there to allow line breaks, so their numbers mean nothing to the reader
+      el('scoreDef', { 'key.sig': keySignature(scale), 'mnum.visible': 'false' },
         el('staffGrp', { symbol: 'brace', 'bar.thru': 'true' },
           el('staffDef', { n: 1, lines: 5, 'clef.shape': 'G', 'clef.line': 2 }),
           el('staffDef', { n: 2, lines: 5, 'clef.shape': 'F', 'clef.line': 4 }),
         ),
       ),
-      el('section', {},
-        el('measure', { n: 1, metcon: 'false', right: 'end' },
-          el('staff', { n: 1 }, layer(1, 0, 'up', 1), layer(1, 1, 'down', 2)),
-          el('staff', { n: 2 }, layer(2, 2, 'up', 1), layer(2, 3, 'down', 2)),
-          ...result.map((chord, i) => el('harm', { tstamp: i + 1, staff: 2, place: 'below' }, label(chord))),
-        ),
-      ),
+      el('section', {}, ...result.map(measure)),
     )))),
   );
 

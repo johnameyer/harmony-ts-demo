@@ -20,11 +20,12 @@ export class RendererService {
     this.getWorker();
   }
 
-  render(mei: string): Promise<string> {
+  /** Renders MEI as SVG, wrapping to fit within `width` pixels. */
+  render(mei: string, width: number): Promise<string> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      this.getWorker().postMessage({ id, mei });
+      this.getWorker().postMessage({ id, mei, width });
     });
   }
 
