@@ -1,24 +1,28 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, tap } from 'rxjs';
 import { Params, solve } from './solve';
-import { CompleteChord, AbsoluteNote, RomanNumeral, HarmonizedChord } from 'harmony-ts';
+import { CompleteChord, AbsoluteNote, RomanNumeral } from 'harmony-ts';
 
 const getWorker = () => new Worker(new URL('../app.worker', import.meta.url), { type: 'module' });
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class SolverService {
 
   private runningStatus = new BehaviorSubject<boolean>(false);
+
   private results = new Subject<CompleteChord[]>();
+
   private error = new Subject<string>();
 
-  worker = getWorker();
+  worker = typeof Worker !== 'undefined' ? getWorker() : undefined;
 
   stop() {
-    this.worker.terminate();
-    this.worker = getWorker();
+    if(this.worker) {
+      this.worker.terminate();
+      this.worker = getWorker();
+    }
     this.runningStatus.next(false);
   }
 
@@ -41,7 +45,7 @@ export class SolverService {
   solve(params: Params) {
     console.log(params);
     setTimeout(() => {
-      this.invokeWebWorkerOrRun(params)
+      this.invokeWebWorkerOrRun(params);
     }, 0);
   }
 
@@ -49,7 +53,7 @@ export class SolverService {
     try {
       const result = fun();
 
-      if (result) {
+      if(result) {
         this.results.next(result);
       } else {
         this.error.next('Could not find solution');
@@ -65,7 +69,7 @@ export class SolverService {
     this.error.next('');
     this.runningStatus.next(true);
 
-    if (typeof Worker !== 'undefined') {
+    if(this.worker) {
       this.worker.onmessage = ({ data }) => (this.wrap(() => {
         if(!data.error) {
           return data.result?.map(chord => new CompleteChord(chord.voices.map(AbsoluteNote.fromString), RomanNumeral.fromString(chord.romanNumeral, chord.scale), chord.flags));

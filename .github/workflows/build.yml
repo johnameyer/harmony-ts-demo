@@ -22,3 +22,9 @@ jobs:
 
       - name: Build
         run: pnpm ng build --configuration production --base-href 'https://johnmeyer.dev/harmony-ts-demo/'
+
+      - name: Lint
+        run: pnpm ng lint
+
+      - name: Test
+        run: pnpm ng test --watch=false

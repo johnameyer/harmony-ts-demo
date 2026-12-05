@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
-  "version": 1, 
+  "version": 1,
   "newProjectRoot": "projects",
   "projects": {
     "harmony-ts-demo": {
@@ -23,7 +23,7 @@
             },
             "index": "src/index.html",
             "polyfills": [
-              "src/polyfills.ts"
+              "zone.js"
             ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
@@ -33,8 +33,12 @@
             "styles": [
               "src/styles.scss"
             ],
-            "scripts": [ ],
+            "scripts": [],
             "webWorkerTsConfig": "tsconfig.worker.json",
+            "allowedCommonJsDependencies": [
+              "harmony-ts",
+              "automation-events"
+            ],
             "extractLicenses": false,
             "sourceMap": true,
             "optimization": false,
@@ -43,12 +47,6 @@
           },
           "configurations": {
             "production": {
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.prod.ts"
-                }
-              ],
               "optimization": true,
               "outputHashing": "all",
               "sourceMap": false,
@@ -65,6 +63,13 @@
                   "maximumWarning": "6kb",
                   "maximumError": "10kb"
                 }
+              ]
+            },
+            "testing": {
+              "aot": false,
+              "polyfills": [
+                "zone.js",
+                "zone.js/testing"
               ]
             }
           },
@@ -88,26 +93,32 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "main": "src/test.ts",
-            "polyfills": "src/polyfills.ts",
             "tsConfig": "tsconfig.spec.json",
-            "karmaConfig": "karma.conf.js",
-            "assets": [
-              "src/favicon.ico",
-              "src/assets"
+            "reporters": [
+              "default"
             ],
-            "styles": [
-              "src/styles.scss"
-            ],
-            "scripts": []
+            "buildTarget": ":build:testing",
+            "runner": "vitest"
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "src/**/*.ts",
+              "src/**/*.html"
+            ]
           }
         }
       }
     }
   },
   "cli": {
-    "analytics": "e1257aff-448b-49d3-bd94-601fc462bf0a"
+    "analytics": "e1257aff-448b-49d3-bd94-601fc462bf0a",
+    "schematicCollections": [
+      "angular-eslint"
+    ]
   }
 }
