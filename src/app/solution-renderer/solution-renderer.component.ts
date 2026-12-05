@@ -1,4 +1,4 @@
-import { Component, ElementRef, AfterViewInit, input, viewChild, output } from '@angular/core';
+import { Component, ElementRef, AfterViewInit, input, viewChild, output, ChangeDetectionStrategy } from '@angular/core';
 import { AbsoluteNote, Scale, Accidental, ChordQuality, Interval, IntervalQuality, Key, ScaleDegree, CompleteChord } from 'harmony-ts';
 
 import Vex from 'vexflow';
@@ -8,6 +8,7 @@ import { init, playNotes, releaseAll } from './player';
     selector: 'harmony-ts-demo-solution-renderer',
     templateUrl: './solution-renderer.component.html',
     styleUrls: ['./solution-renderer.component.scss'],
+    changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true
 })
 export class SolutionRendererComponent implements AfterViewInit {
