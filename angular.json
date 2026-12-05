@@ -39,6 +39,9 @@
               "harmony-ts",
               "automation-events"
             ],
+            "externalDependencies": [
+              "node:module"
+            ],
             "extractLicenses": false,
             "sourceMap": true,
             "optimization": false,

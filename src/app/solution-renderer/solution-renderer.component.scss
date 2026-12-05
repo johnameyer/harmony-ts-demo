@@ -1,7 +1,27 @@
-div {
-    width: 100%;
-}
+harmony-ts-demo-solution-renderer {
+    display: block;
 
-button + button {
-    margin-left: 5px;
+    .score {
+        width: 100%;
+        overflow-x: auto;
+
+        svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        // Campania stacks inversion figures (e.g. V65) and draws the diminished / half-diminished symbols
+        .harm text, .harm tspan {
+            font-family: Campania, serif;
+        }
+
+        .note.playing, .note.playing * {
+            fill: blue;
+            stroke: blue;
+        }
+    }
+
+    button + button {
+        margin-left: 5px;
+    }
 }

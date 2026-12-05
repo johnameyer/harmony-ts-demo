@@ -1,1 +1,7 @@
 /* You can add global styles to this file, and also import other style files */
+
+// Roman numeral font that stacks inversion figures, see assets/fonts/campania/LICENSE
+@font-face {
+    font-family: Campania;
+    src: url('./assets/fonts/campania/Campania.woff') format('woff');
+}
