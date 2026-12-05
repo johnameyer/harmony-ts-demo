@@ -15,9 +15,9 @@ export class RendererService {
 
   private pending = new Map<number, { resolve: (svg: string) => void, reject: (error: string) => void }>();
 
-  /** Starts loading Verovio ahead of the first render. */
+  /** Starts loading Verovio ahead of the first render, which happens as soon as the worker starts. */
   warmUp() {
-    this.getWorker().postMessage({ warmUp: true });
+    this.getWorker();
   }
 
   render(mei: string): Promise<string> {
@@ -39,6 +39,15 @@ export class RendererService {
         } else {
           request?.resolve(data.svg);
         }
+      };
+      this.worker.onerror = event => {
+        // The worker couldn't load, e.g. Verovio failed to download. Fail what's waiting and start a fresh worker next time.
+        this.worker?.terminate();
+        this.worker = undefined;
+        for(const request of this.pending.values()) {
+          request.reject(event.message || 'Could not load the renderer');
+        }
+        this.pending.clear();
       };
     }
     return this.worker;
