@@ -6,7 +6,7 @@ import { SolverService } from './solver/solver.service';
 describe('AppComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [AppComponent],
+      imports: [ AppComponent ],
     });
   });
 
@@ -25,6 +25,6 @@ describe('AppComponent', () => {
     fixture.componentInstance.params.patchValue({ key: 'Bm', numerals: ' V i', soprano: 'F#5 D5' });
     fixture.componentInstance.submit();
 
-    expect(solve).toHaveBeenCalledWith(expect.objectContaining({ key: 'B', minor: '', numerals: ['i', 'V', 'i'], soprano: ['F#5', 'D5'] }));
+    expect(solve).toHaveBeenCalledWith(expect.objectContaining({ key: 'B', minor: '', numerals: [ 'i', 'V', 'i' ], soprano: [ 'F#5', 'D5' ] }));
   });
 });
