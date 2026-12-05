@@ -20,7 +20,7 @@ describe('AppComponent', () => {
 
   it('parses the form when submitting', () => {
     const fixture = TestBed.createComponent(AppComponent);
-    const solve = vi.spyOn(TestBed.inject(SolverService), 'solve').mockImplementation(() => {});
+    const solve = vi.spyOn(TestBed.inject(SolverService), 'solve').mockImplementation(() => undefined);
 
     fixture.componentInstance.params.patchValue({ key: 'Bm', numerals: ' V i', soprano: 'F#5 D5' });
     fixture.componentInstance.submit();

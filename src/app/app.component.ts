@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
 import { SolutionRendererComponent } from './solution-renderer/solution-renderer.component';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,6 +10,7 @@ import { CompleteChord } from 'harmony-ts';
   selector: 'harmony-ts-demo-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
+  // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- results arrive from a worker callback; needs signals before OnPush
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [SolutionRendererComponent, ReactiveFormsModule, AsyncPipe]
 })
@@ -50,7 +51,9 @@ export class AppComponent {
 
   results: CompleteChord[][] = [];
 
-  constructor(protected solver: SolverService) {
+  protected solver = inject(SolverService);
+
+  constructor() {
     this.solver.getResults().pipe(takeUntilDestroyed()).forEach(result => this.results = [result, ...this.results]);
   }
 

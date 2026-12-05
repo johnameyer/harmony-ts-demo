@@ -5,7 +5,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "test": "ng test"
+    "test": "ng test",
+    "lint": "ng lint"
   },
   "private": true,
   "dependencies": {
@@ -23,13 +24,18 @@
     "zone.js": "~0.15.0"
   },
   "devDependencies": {
+    "@angular-eslint/builder": "22.8.0",
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.2",
     "@angular/language-service": "^22.3.2",
+    "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
     "jsdom": "^31.0.1",
     "typescript": "~6.0.3",
+    "typescript-eslint": "8.72.2",
     "vitest": "^5.0.0"
   }
 }

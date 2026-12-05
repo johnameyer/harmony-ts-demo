@@ -5,52 +5,52 @@
 
 <form id="params" [formGroup]="params" autocapitalize="none" autocomplete="off">
   <div class="d-block">
-    <label>Enter key: </label>
-    <input formControlName="key">
+    <label for="key">Enter key: </label>
+    <input id="key" formControlName="key">
     <p style="color: grey; font-size: 10pt">For example: Bm</p>
   </div>
   <div class="d-block">
-    <label>Enter Roman Numerals (optional): </label>
-    <input formControlName="numerals">
+    <label for="numerals">Enter Roman Numerals (optional): </label>
+    <input id="numerals" formControlName="numerals">
     <p style="color: grey; font-size: 10pt">For example: I ii65 V V42 I6 vi I64 V I</p>
   </div>
   <div class="d-block">
-    <label>Enter Soprano Line (optional): </label>
-    <input formControlName="soprano">
+    <label for="soprano">Enter Soprano Line (optional): </label>
+    <input id="soprano" formControlName="soprano">
     <p style="color: grey; font-size: 10pt">For example: C5 C#5 D5 C5 C5 B4 C5</p>
     <p style="color: grey; font-size: 10pt">For example: E F G A G</p>
   </div>
   <div class="d-block">
-    <label>Enter Bass Line (optional): </label>
-    <input formControlName="bass">
+    <label for="bass">Enter Bass Line (optional): </label>
+    <input id="bass" formControlName="bass">
     <p style="color: grey; font-size: 10pt">For example: C3 C#3 D3 G2</p>
     <p style="color: grey; font-size: 10pt">For example: C B A G</p>
   </div>
   <div class="d-block">
-    <label>Enter Starting Spacing (optional): </label>
-    <input formControlName="spacing">
+    <label for="spacing">Enter Starting Spacing (optional): </label>
+    <input id="spacing" formControlName="spacing">
     <p style="color: grey; font-size: 10pt">For example: C5 G4 E4 C4</p>
   </div>
   <p style="color: grey; font-size: 10pt">Note that spacing, if provided, overrides soprano for first chord</p>
   <div class="d-block">
-    <label>Check progressions against known progressions: </label>
-    <input formControlName="useProgressions" type="checkbox">
+    <label for="useProgressions">Check progressions against known progressions: </label>
+    <input id="useProgressions" formControlName="useProgressions" type="checkbox">
   </div>
   <div class="d-block">
-    <label>Can modulate: </label>
-    <input formControlName="canModulate" type="checkbox">
+    <label for="canModulate">Can modulate: </label>
+    <input id="canModulate" formControlName="canModulate" type="checkbox">
   </div>
   <div class="d-block">
-    <label>Search mode: </label>
-    <select formControlName="search">
+    <label for="search">Search mode: </label>
+    <select id="search" formControlName="search">
       <option value="default">Default</option>
       <option value="depth">Depth (Best)</option>
       <option value="greedy">Greedy (Fastest)</option>
     </select>
   </div>
   <div class="d-block">
-    <label>Ending Cadence: </label>
-    <select formControlName="endCadence">
+    <label for="endCadence">Ending Cadence: </label>
+    <select id="endCadence" formControlName="endCadence">
       <option value="">Null</option>
       <option value="pac">PAC</option>
       <option value="iac">IAC</option>
@@ -68,9 +68,9 @@
 <br>
 
 <form class="d-block">
-  <label>Sample: </label>
+  <label for="sample">Sample: </label>
 
-  <select #sample>
+  <select id="sample" #sample>
     @for(sample of samples; track sample; let i = $index) {
       <option [value]="i">{{sample.numerals}}</option>
     }

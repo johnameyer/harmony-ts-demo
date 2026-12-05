@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, Subject, tap } from 'rxjs';
 import { Params, solve } from './solve';
-import { CompleteChord, AbsoluteNote, RomanNumeral, HarmonizedChord } from 'harmony-ts';
+import { CompleteChord, AbsoluteNote, RomanNumeral } from 'harmony-ts';
 
 const getWorker = () => new Worker(new URL('../app.worker', import.meta.url), { type: 'module' });
 

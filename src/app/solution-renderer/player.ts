@@ -51,7 +51,7 @@ export function releaseAll() {
 }
 
 export function playNotes(voices: AbsoluteNote[]) {
-    for(let note of voices) {
+    for(const note of voices) {
         if(note) {
             piano.triggerAttack(note.name.replace('##', 'X'));
         }

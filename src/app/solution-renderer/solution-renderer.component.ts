@@ -1,5 +1,5 @@
 import { Component, ElementRef, AfterViewInit, input, viewChild, output, ChangeDetectionStrategy } from '@angular/core';
-import { AbsoluteNote, Scale, Accidental, ChordQuality, Interval, IntervalQuality, Key, ScaleDegree, CompleteChord } from 'harmony-ts';
+import { AbsoluteNote, Scale, Accidental, Key, ScaleDegree, CompleteChord } from 'harmony-ts';
 
 import Vex from 'vexflow';
 import { init, playNotes, releaseAll } from './player';
@@ -8,6 +8,7 @@ import { init, playNotes, releaseAll } from './player';
     selector: 'harmony-ts-demo-solution-renderer',
     templateUrl: './solution-renderer.component.html',
     styleUrls: ['./solution-renderer.component.scss'],
+    // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- not yet verified under OnPush
     changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SolutionRendererComponent implements AfterViewInit {
@@ -19,8 +20,6 @@ export class SolutionRendererComponent implements AfterViewInit {
   readonly delete = output();
   
   voices: Vex.Flow.Voice[];
-
-  constructor() { }
 
   ngAfterViewInit() {
     const vexflow = this.vexflow();
@@ -65,6 +64,7 @@ export class SolutionRendererComponent implements AfterViewInit {
       acc[1].push(map(chord.voices[1], -1, 'treble'));
       acc[2].push(map(chord.voices[2], 1, 'bass'));
       acc[3].push(map(chord.voices[3], -1, 'bass'));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- superscript/subscript aren't in @types/vexflow
       const textNote: any = vf.TextNote({ text: chord.romanNumeral.name.match('[#b]?[viVI]+')[0], duration: 'q', superscript: '', subscript: '' });
       if(chord.romanNumeral.name.includes('0')) {
         textNote.superscript = Vex.Flow.unicode['o-with-slash'];
@@ -86,11 +86,11 @@ export class SolutionRendererComponent implements AfterViewInit {
     .map(tickables => vf.Voice(undefined).setMode(Vex.Flow.Voice.Mode.SOFT).addTickables(tickables));
 
     text.getTickables().forEach((note) => {
-      //@ts-ignore
+      // @ts-expect-error font isn't in @types/vexflow
       note.font = { family: 'Serif', size: 15, weight: '' };
-      //@ts-ignore
+      // @ts-expect-error setLine isn't in @types/vexflow
       note.setLine(11);
-      //@ts-ignore
+      // @ts-expect-error setJustification isn't in @types/vexflow
       note.setJustification(Vex.Flow.TextNote.Justification.CENTER);
     });
 
@@ -113,12 +113,13 @@ export class SolutionRendererComponent implements AfterViewInit {
       setTimeout((x, chord) => {
         releaseAll();
 
-        for(let i = 0; i < this.voices.length; i++) {
-          (this.voices[i].getTickables()[x - 1] as Vex.Flow.StaveNote)?.setStyle({ fillStyle: 'black', strokeStyle: 'black' });
+        for (const voice of this.voices) {
+          (voice.getTickables()[x - 1] as Vex.Flow.StaveNote)?.setStyle({ fillStyle: 'black', strokeStyle: 'black' });
           if (chord?.voices[0]) {
-            (this.voices[i].getTickables()[x] as Vex.Flow.StaveNote).setStyle({ fillStyle: 'blue', strokeStyle: 'blue' });
+            (voice.getTickables()[x] as Vex.Flow.StaveNote).setStyle({ fillStyle: 'blue', strokeStyle: 'blue' });
           }
-          (this.voices[i] as any).draw();
+          // @ts-expect-error draw() without a stave isn't in @types/vexflow
+          voice.draw();
         }
 
         if(chord !== undefined) {
