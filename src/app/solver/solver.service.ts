@@ -14,11 +14,13 @@ export class SolverService {
   private results = new Subject<CompleteChord[]>();
   private error = new Subject<string>();
 
-  worker = getWorker();
+  worker = typeof Worker !== 'undefined' ? getWorker() : undefined;
 
   stop() {
-    this.worker.terminate();
-    this.worker = getWorker();
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = getWorker();
+    }
     this.runningStatus.next(false);
   }
 
@@ -65,7 +67,7 @@ export class SolverService {
     this.error.next('');
     this.runningStatus.next(true);
 
-    if (typeof Worker !== 'undefined') {
+    if (this.worker) {
       this.worker.onmessage = ({ data }) => (this.wrap(() => {
         if(!data.error) {
           return data.result?.map(chord => new CompleteChord(chord.voices.map(AbsoluteNote.fromString), RomanNumeral.fromString(chord.romanNumeral, chord.scale), chord.flags));
