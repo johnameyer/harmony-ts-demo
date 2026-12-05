@@ -10,7 +10,6 @@ import { CompleteChord } from 'harmony-ts';
   selector: 'harmony-ts-demo-root',
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [SolutionRendererComponent, ReactiveFormsModule, AsyncPipe]
 })

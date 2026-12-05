@@ -8,8 +8,7 @@ import { init, playNotes, releaseAll } from './player';
     selector: 'harmony-ts-demo-solution-renderer',
     templateUrl: './solution-renderer.component.html',
     styleUrls: ['./solution-renderer.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    standalone: true
+    changeDetection: ChangeDetectionStrategy.Eager
 })
 export class SolutionRendererComponent implements AfterViewInit {
   
