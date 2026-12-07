@@ -15,6 +15,16 @@ test('gives every note a unique id across solutions, for highlighting', async ({
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+test('fits a phone screen without scrolling sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/');
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await solve(page, 'C', LONG_PROGRESSION, 'greedy');
+  expect(await overflow()).toBeLessThanOrEqual(0);
+});
+
 test('wraps a long progression to fit a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/');
