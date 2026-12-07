@@ -1,5 +1,4 @@
-import { AbsoluteNote, Scale, Key, CompleteChord } from 'harmony-ts';
-
+import { AbsoluteNote, Scale, Key, CompleteChord, Note } from 'harmony-ts';
 
 const MEI_NAMESPACE = 'http://www.music-encoding.org/ns/mei';
 
@@ -7,16 +6,53 @@ const XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
 const MEI_ACCIDENTALS = { '-2': 'ff', '-1': 'f', 0: 'n', 1: 's', 2: 'x' };
 
-export function noteId(prefix: string, voice: number, chord: number) {
+/** Soprano and alto share the treble staff, tenor and bass the bass staff; each staff's upper voice is stemmed up. */
+const STAVES = [
+  { clef: { shape: 'G', line: 2 }, voices: [ 0, 1 ] },
+  { clef: { shape: 'F', line: 4 }, voices: [ 2, 3 ] },
+];
+
+const STEMS = [ 'up', 'down' ];
+
+const VOICES = STAVES.flatMap(staff => staff.voices);
+
+function noteId(prefix: string, voice: number, chord: number) {
   return `${prefix}-v${voice}c${chord}`;
 }
 
-function keySignature(scale: Scale) {
+/** The ids of a chord's notes in the rendered score, as given by {@link toMei}. */
+export function chordNoteIds(prefix: string, chord: number) {
+  return VOICES.map(voice => noteId(prefix, voice, chord));
+}
+
+function keySignature(scaleNotes: Note[]) {
   // getNotesOfScale repeats the tonic at the octave
-  const notes = Scale.getNotesOfScale(scale).slice(0, 7);
+  const notes = scaleNotes.slice(0, 7);
   const sharps = notes.filter(note => note.accidental > 0).length;
   const flats = notes.filter(note => note.accidental < 0).length;
   return sharps ? sharps + 's' : flats ? flats + 'f' : '0';
+}
+
+/**
+ * Decides how each note's accidental is written, called for notes in the order they're played: shown when it
+ * differs from the key or follows an alteration on the same staff line, otherwise implied by the key signature.
+ */
+function accidentalSpeller(scaleNotes: Note[]) {
+  const inKey: Record<string, number> = Object.fromEntries(scaleNotes.map(note => [ note.letterName, note.accidental ]));
+  const alteredLines: Record<string, boolean> = {};
+  return (note: AbsoluteNote, staff: number) => {
+    const line = `${staff}:${note.letterName}${note.octavePosition}`;
+    const altered = inKey[note.letterName] !== note.accidental;
+    const shown = alteredLines[line] || altered;
+    if(shown) {
+      alteredLines[line] = altered;
+    }
+    return {
+      // accid is drawn, accid.ges is implied by the key signature
+      accid: shown ? MEI_ACCIDENTALS[note.accidental] : undefined,
+      'accid.ges': !shown && note.accidental ? MEI_ACCIDENTALS[note.accidental] : undefined,
+    };
+  };
 }
 
 function label(chord: CompleteChord) {
@@ -32,15 +68,9 @@ function label(chord: CompleteChord) {
   return text;
 }
 
-/**
- * Encodes a four-part solution as MEI, with soprano/alto on a treble staff, tenor/bass on a bass staff
- * and the roman numerals below. Notes are given ids from {@link noteId} so they can be found in the rendered SVG.
- */
-export function toMei(result: CompleteChord[], prefix: string) {
-  const doc = document.implementation.createDocument(MEI_NAMESPACE, null);
-
-  // Creates an MEI element, leaving out undefined attributes
-  const el = (name: string, attributes: Record<string, string | number | undefined> = {}, ...children: (Node | string)[]) => {
+/** Creates MEI elements in `doc`, leaving out undefined attributes. */
+function elementFactory(doc: XMLDocument) {
+  return (name: string, attributes: Record<string, string | number | undefined> = {}, ...children: (Node | string)[]) => {
     const element = doc.createElementNS(MEI_NAMESPACE, name);
     for(const [ attribute, value ] of Object.entries(attributes)) {
       if(value !== undefined) {
@@ -50,57 +80,46 @@ export function toMei(result: CompleteChord[], prefix: string) {
     element.append(...children);
     return element;
   };
+}
 
-  const scale = result[0].romanNumeral.scale;
-  const accidentalsInScale = Scale.getNotesOfScale(scale).reduce((agg, item) => ({ ...agg, [item.letterName]: item.accidental }), {});
-  const runningAccidentals = { 1: {}, 2: {}};
+/**
+ * Encodes a four-part solution as MEI, laid out as in {@link STAVES} with the roman numerals below.
+ * Notes are given the ids from {@link chordNoteIds} so they can be found in the rendered SVG.
+ */
+export function toMei(result: CompleteChord[], prefix: string) {
+  const doc = document.implementation.createDocument(MEI_NAMESPACE, null) as XMLDocument;
+  const el = elementFactory(doc);
+  const scaleNotes = Scale.getNotesOfScale(result[0].romanNumeral.scale);
+  const spell = accidentalSpeller(scaleNotes);
 
-  const note = (abs: AbsoluteNote, staff: number, voice: number, chord: number, stem: string) => {
-    const previousWasAltered = runningAccidentals[staff][abs.letterName + abs.octavePosition];
-    const currentIsAltered = accidentalsInScale[abs.letterName] != abs.accidental;
-    const shown = previousWasAltered || currentIsAltered;
-    if(shown) {
-      runningAccidentals[staff][abs.letterName + abs.octavePosition] = currentIsAltered;
-    }
-    return el('note', {
-      'xml:id': noteId(prefix, voice, chord),
-      pname: abs.letterName.toLowerCase(),
-      oct: abs.octavePosition,
-      dur: 4,
-      'stem.dir': stem,
-      // accid is drawn, accid.ges is implied by the key signature
-      accid: shown ? MEI_ACCIDENTALS[abs.accidental] : undefined,
-      'accid.ges': !shown && abs.accidental ? MEI_ACCIDENTALS[abs.accidental] : undefined,
-    });
-  };
+  const note = (chord: CompleteChord, index: number, voice: number, staff: number, layer: number) => el('note', {
+    'xml:id': noteId(prefix, voice, index),
+    pname: chord.voices[voice].letterName.toLowerCase(),
+    oct: chord.voices[voice].octavePosition,
+    dur: 4,
+    'stem.dir': STEMS[layer],
+    ...spell(chord.voices[voice], staff),
+  });
 
   // One measure per chord, with invisible barlines, so Verovio can wrap the score onto multiple systems
-  const measure = (chord: CompleteChord, i: number) => el('measure', { n: i + 1, right: i === result.length - 1 ? 'end' : 'invis' },
-    el('staff', { n: 1 },
-      el('layer', { n: 1 }, note(chord.voices[0], 1, 0, i, 'up')),
-      el('layer', { n: 2 }, note(chord.voices[1], 1, 1, i, 'down')),
-    ),
-    el('staff', { n: 2 },
-      el('layer', { n: 1 }, note(chord.voices[2], 2, 2, i, 'up')),
-      el('layer', { n: 2 }, note(chord.voices[3], 2, 3, i, 'down')),
-    ),
-    el('harm', { tstamp: 1, staff: 2, place: 'below' }, label(chord)),
+  const measure = (chord: CompleteChord, index: number) => el('measure', { n: index + 1, right: index === result.length - 1 ? 'end' : 'invis' },
+    ...STAVES.map(({ voices }, staff) => el('staff', { n: staff + 1 },
+      ...voices.map((voice, layer) => el('layer', { n: layer + 1 }, note(chord, index, voice, staff, layer))),
+    )),
+    el('harm', { tstamp: 1, staff: STAVES.length, place: 'below' }, label(chord)),
   );
 
-  const mei = el('mei', { meiversion: '5.0' },
+  doc.append(el('mei', { meiversion: '5.0' },
     el('meiHead', {}, el('fileDesc', {}, el('titleStmt', {}, el('title')), el('pubStmt'))),
     el('music', {}, el('body', {}, el('mdiv', {}, el('score', {},
       // measures are only there to allow line breaks, so their numbers mean nothing to the reader
-      el('scoreDef', { 'key.sig': keySignature(scale), 'mnum.visible': 'false' },
+      el('scoreDef', { 'key.sig': keySignature(scaleNotes), 'mnum.visible': 'false' },
         el('staffGrp', { symbol: 'brace', 'bar.thru': 'true' },
-          el('staffDef', { n: 1, lines: 5, 'clef.shape': 'G', 'clef.line': 2 }),
-          el('staffDef', { n: 2, lines: 5, 'clef.shape': 'F', 'clef.line': 4 }),
+          ...STAVES.map(({ clef }, staff) => el('staffDef', { n: staff + 1, lines: 5, 'clef.shape': clef.shape, 'clef.line': clef.line })),
         ),
       ),
       el('section', {}, ...result.map(measure)),
     )))),
-  );
-
-  doc.append(mei);
+  ));
   return new XMLSerializer().serializeToString(doc);
 }

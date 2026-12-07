@@ -1,9 +1,10 @@
 import { CompleteChord } from 'harmony-ts';
 
-import { noteId, toMei } from './mei';
+import { chordNoteIds, toMei } from './mei';
 import { solve } from '../solver/solve';
+import { solveParams } from '../solver/testing';
 
-const solveIn = (key: string, minor: string | undefined, numerals: string[], soprano: string[] = []): CompleteChord[] => solve({ key, minor, numerals, soprano, bass: [], canModulate: false, useProgressions: false, spacing: '', search: 'default' });
+const solveIn = (key: string, minor: string | undefined, numerals: string[], soprano: string[] = []): CompleteChord[] => solve(solveParams({ key, minor, numerals, soprano }));
 
 const parse = (mei: string) => new DOMParser().parseFromString(mei, 'application/xml');
 
@@ -14,7 +15,7 @@ describe('toMei', () => {
 
     expect(doc.querySelector('parsererror')).toBeNull();
     expect(doc.querySelectorAll('note')).toHaveLength(16);
-    const bass = [ ...doc.querySelectorAll('note') ].find(note => note.getAttribute('xml:id') === noteId('p', 3, 2));
+    const bass = [ ...doc.querySelectorAll('note') ].find(note => note.getAttribute('xml:id') === chordNoteIds('p', 2)[3]);
     expect(bass?.getAttribute('pname')).toBe(result[2].voices[3].letterName.toLowerCase());
   });
 
