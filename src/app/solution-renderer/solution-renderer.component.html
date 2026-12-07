@@ -1,3 +1,9 @@
-<div #vexflow id="vexflow"></div>
+<div #score class="solution-score"></div>
+@if (renderError()) {
+  <p>{{ renderError() }}</p>
+}
+@if (playError()) {
+  <p>{{ playError() }}</p>
+}
 <button (click)="play()">Play</button>
 <button (click)="delete.emit()">Delete</button>

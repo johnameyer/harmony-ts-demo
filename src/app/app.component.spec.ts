@@ -2,12 +2,32 @@ import { TestBed } from '@angular/core/testing';
 
 import { AppComponent } from './app.component';
 import { SolverService } from './solver/solver.service';
+import { RendererService } from './renderer/renderer.service';
 
 describe('AppComponent', () => {
+  let warmUp: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
+    // Verovio runs in a web worker, which jsdom doesn't have
+    warmUp = vi.fn();
     TestBed.configureTestingModule({
       imports: [ AppComponent ],
+      providers: [{ provide: RendererService, useValue: { warmUp }}],
     });
+  });
+
+  it('starts loading Verovio once the page is idle', async () => {
+    vi.useFakeTimers();
+    try {
+      const fixture = TestBed.createComponent(AppComponent);
+      await fixture.whenStable();
+      expect(warmUp).not.toHaveBeenCalled();
+
+      await vi.runAllTimersAsync();
+      expect(warmUp).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads a sample into the form', () => {

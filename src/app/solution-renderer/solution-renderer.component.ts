@@ -1,137 +1,131 @@
-import { Component, ElementRef, AfterViewInit, input, viewChild, output, ChangeDetectionStrategy } from '@angular/core';
-import { AbsoluteNote, Scale, Accidental, Key, ScaleDegree, CompleteChord } from 'harmony-ts';
+import { Component, ElementRef, AfterViewInit, ViewEncapsulation, input, viewChild, output, inject, signal, computed, DestroyRef, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { CompleteChord } from 'harmony-ts';
+import { Observable, Subject, auditTime, catchError, combineLatest, distinctUntilChanged, EMPTY, filter, finalize, from, map, startWith, switchMap, take, tap, timer } from 'rxjs';
 
-import Vex from 'vexflow';
-import { init, playNotes, releaseAll } from './player';
+import { PlayerService } from './player.service';
+import { chordNoteIds, toMei } from './mei';
+import { RendererService } from '../renderer/renderer.service';
 
 @Component({
   selector: 'harmony-ts-demo-solution-renderer',
   templateUrl: './solution-renderer.component.html',
   styleUrls: [ './solution-renderer.component.scss' ],
-  // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- not yet verified under OnPush
-  changeDetection: ChangeDetectionStrategy.Eager,
+  // the score SVG is inserted outside of Angular's templating, so its styles can't be emulated-scoped
+  encapsulation: ViewEncapsulation.None,
 })
 export class SolutionRendererComponent implements AfterViewInit {
-  
-  readonly result = input<CompleteChord[]>(undefined);
 
-  readonly vexflow = viewChild<ElementRef>('vexflow');
+  readonly result = input.required<CompleteChord[]>();
+
+  readonly score = viewChild.required<ElementRef<HTMLElement>>('score');
 
   readonly delete = output();
-  
-  voices: Vex.Flow.Voice[];
+
+  protected readonly renderError = signal('');
+
+  protected readonly playError = signal('');
+
+  private readonly renderer = inject(RendererService);
+
+  private readonly player = inject(PlayerService);
+
+  private readonly destroyRef = inject(DestroyRef);
+
+  // note ids need to be unique across all the solutions on the page
+  private readonly prefix = 's' + Math.random().toString(36)
+    .substring(2, 12);
+
+  private readonly mei = toObservable(computed(() => toMei(this.result(), this.prefix)));
+
+  private playing: number | undefined;
+
+  private readonly playRequests = new Subject<void>();
+
+  constructor() {
+    // Each Play restarts from the first chord, and deleting the solution stops playback
+    this.playRequests.pipe(
+      tap(() => this.playError.set('')),
+      switchMap(() => from(this.player.load()).pipe(
+        // one chord a second, then a final tick to let the last chord ring before stopping
+        switchMap(() => timer(0, 1000).pipe(take(this.result().length + 1))),
+        map(tick => tick < this.result().length ? tick : undefined),
+        // also stops the sound and highlight if interrupted
+        finalize(() => this.sound(undefined)),
+        this.reportErrorTo(this.playError, 'load sounds'),
+      )),
+      takeUntilDestroyed(),
+    ).subscribe(chord => this.sound(chord));
+  }
 
   ngAfterViewInit() {
-    const vexflow = this.vexflow();
-    vexflow.nativeElement.id = Math.random().toString(36)
-      .substring(2, 15) + Math.random().toString(36)
-      .substring(2, 15);
-    const vf = new Vex.Flow.Factory({
-      renderer: { elementId: vexflow.nativeElement.id, width: 1000, height: 300 },
-    });
-
-    const system = vf.System({
-      x: 30,
-      width: 1000,
-    });
-
-    const result = this.result();
-    console.log(result);
-
-    const scale = result[0].romanNumeral.scale;
-
-    const namesOfScale = Scale.getNotesOfScale(scale);
-    const accidentalsInScale = namesOfScale.reduce((agg, item) => ({ ...agg, [item.letterName]: item.accidental }), {});
-    const runningAccidentals = {
-      treble: {},
-      bass: {},
-    };
-
-    const [ sopranoVoice, altoVoice, tenorVoice, bassVoice, text ] = result
-      .reduce((acc, chord) => {
-        const map = (note: AbsoluteNote, stem_direction, clef) => {
-          const staveNote = vf.StaveNote({ keys: [ note.letterName + Accidental.toString(note.accidental) + '/' + note.octavePosition ], stem_direction, clef, duration: 'q' });
-          const previousWasAltered = runningAccidentals[clef][note.letterName + note.octavePosition];
-          const currentIsAltered = accidentalsInScale[note.letterName] != note.accidental;
-          if(note.letterName == 'B') {
-            console.log(runningAccidentals, previousWasAltered, currentIsAltered);
-          }
-          if(previousWasAltered || currentIsAltered) {
-            staveNote.addAccidental(0, vf.Accidental({ type: Accidental.toString(note.accidental) || 'n' }));
-            runningAccidentals[clef][note.letterName + note.octavePosition] = currentIsAltered;
-          }
-          return staveNote;
-        };
-        acc[0].push(map(chord.voices[0], 1, 'treble'));
-        acc[1].push(map(chord.voices[1], -1, 'treble'));
-        acc[2].push(map(chord.voices[2], 1, 'bass'));
-        acc[3].push(map(chord.voices[3], -1, 'bass'));
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- superscript/subscript aren't in @types/vexflow
-        const textNote: any = vf.TextNote({ text: chord.romanNumeral.name.match('[#b]?[viVI]+')[0], duration: 'q', superscript: '', subscript: '' });
-        if(chord.romanNumeral.name.includes('0')) {
-          textNote.superscript = Vex.Flow.unicode['o-with-slash'];
-        } else if(chord.romanNumeral.name.includes('o')) {
-          textNote.superscript = Vex.Flow.unicode.circle;
-        }
-        textNote.superscript += chord.romanNumeral.inversionSymbol[0];
-        textNote.subscript += chord.romanNumeral.inversionSymbol[1];
-        if(chord.romanNumeral.applied) {
-          textNote.text += '/' + ScaleDegree.toRomanNumeral(chord.romanNumeral.applied);
-        }
-        textNote.text = chord.flags?.sequence ? '(' + textNote.text + ')' : textNote.text;
-        if(chord.flags.pivot) {
-          textNote.text += '(in ' + Key.toString(chord.romanNumeral.scale[0]) + (chord.romanNumeral.scale[1] === Scale.Quality.MAJOR ? '' : 'm') + ')';
-        }
-        acc[4].push(textNote);
-        return acc;
-      }, [[], [], [], [], []])
-      .map(tickables => vf.Voice(undefined).setMode(Vex.Flow.Voice.Mode.SOFT)
-        .addTickables(tickables));
-
-    text.getTickables().forEach((note) => {
-      // @ts-expect-error font isn't in @types/vexflow
-      note.font = { family: 'Serif', size: 15, weight: '' };
-      // @ts-expect-error setLine isn't in @types/vexflow
-      note.setLine(11);
-      // @ts-expect-error setJustification isn't in @types/vexflow
-      note.setJustification(Vex.Flow.TextNote.Justification.CENTER);
-    });
-
-    const scaleName = Scale.toString(scale).replace('M', '');
-    system.addStave({ voices: [ sopranoVoice, altoVoice ] }).addKeySignature(scaleName)
-      .addClef('treble'); // .addTimeSignature('4/4');
-    system.addStave({ voices: [ tenorVoice, bassVoice, text ] }).addKeySignature(scaleName)
-      .addClef('bass'); // .addTimeSignature('4/4');
-
-    system.addConnector().setType(Vex.Flow.StaveConnector.type.BRACE);
-    system.addConnector().setType(Vex.Flow.StaveConnector.type.SINGLE_LEFT);
-    system.addConnector().setType(Vex.Flow.StaveConnector.type.SINGLE_RIGHT);
-
-    this.voices = [ sopranoVoice, altoVoice, tenorVoice, bassVoice ];
-
-    vf.draw();
+    // Render to fit the available width, and again whenever it or the solution changes, so the score wraps instead of shrinking
+    combineLatest([ this.mei, this.observeWidth(this.score().nativeElement) ]).pipe(
+      // a newer render discards any still in flight
+      switchMap(([ mei, width ]) => from(this.renderer.render(mei, width)).pipe(
+        this.reportErrorTo(this.renderError, 'render solution'),
+      )),
+      takeUntilDestroyed(this.destroyRef),
+    )
+      .subscribe(svg => this.show(svg));
   }
 
-  async play() {
-    await init();
-    for(let tick = 0; tick <= this.result().length; tick++) {
-      setTimeout((x, chord) => {
-        releaseAll();
+  play() {
+    this.playRequests.next();
+  }
 
-        for(const voice of this.voices) {
-          (voice.getTickables()[x - 1] as Vex.Flow.StaveNote)?.setStyle({ fillStyle: 'black', strokeStyle: 'black' });
-          if(chord?.voices[0]) {
-            (voice.getTickables()[x] as Vex.Flow.StaveNote).setStyle({ fillStyle: 'blue', strokeStyle: 'blue' });
-          }
-          // @ts-expect-error draw() without a stave isn't in @types/vexflow
-          voice.draw();
-        }
+  /** The element's width: straight away, then the latest at most every 150ms while it's being resized. */
+  private observeWidth(element: HTMLElement) {
+    return new Observable<number>(subscriber => {
+      const observer = new ResizeObserver(() => subscriber.next(element.clientWidth));
+      observer.observe(element);
+      return () => observer.disconnect();
+    }).pipe(
+      auditTime(150),
+      startWith(element.clientWidth),
+      filter(width => width > 0),
+      distinctUntilChanged(),
+    );
+  }
 
-        if(chord !== undefined) {
-          playNotes(chord.voices);
-        }
-      }, tick * 1000, tick, this.result()[tick]);
+  /** Records an error in `error` and stops, rather than ending the stream it's in. */
+  private reportErrorTo<T>(error: WritableSignal<string>, action: string) {
+    return catchError<T, Observable<never>>(cause => {
+      error.set(`Could not ${action}: ${cause}`);
+      return EMPTY;
+    });
+  }
+
+  private show(svg: string) {
+    // Verovio output is generated locally from our own MEI, so it's safe to insert directly
+    this.score().nativeElement.innerHTML = svg;
+    this.renderError.set('');
+    // the new SVG has lost any highlight
+    this.setPlaying(this.playing);
+  }
+
+  /** Plays and highlights the given chord, stopping whichever was playing. */
+  private sound(chord: number | undefined) {
+    this.player.releaseAll();
+    this.setPlaying(chord);
+    if(chord !== undefined) {
+      this.player.play(this.result()[chord].voices);
     }
   }
-  
+
+  private setPlaying(chord: number | undefined) {
+    this.highlight(this.playing, false);
+    this.playing = chord;
+    this.highlight(chord, true);
+  }
+
+  private highlight(chord: number | undefined, on: boolean) {
+    if(chord === undefined) {
+      return;
+    }
+    for(const id of chordNoteIds(this.prefix, chord)) {
+      this.score().nativeElement.querySelector('#' + id)?.classList.toggle('playing', on);
+    }
+  }
+
 }

@@ -1,8 +1,9 @@
-import { Component, ChangeDetectionStrategy, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, onIdle } from '@angular/core';
 import { SolutionRendererComponent } from './solution-renderer/solution-renderer.component';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SolverService } from './solver/solver.service';
+import { RendererService } from './renderer/renderer.service';
 import { AsyncPipe } from '@angular/common';
 import { CompleteChord } from 'harmony-ts';
 
@@ -56,6 +57,10 @@ export class AppComponent {
   constructor() {
     this.solver.getResults().pipe(takeUntilDestroyed())
       .forEach(result => this.results = [ result, ...this.results ]);
+
+    // Load Verovio once the browser is idle, so the first solution doesn't wait on it
+    const renderer = inject(RendererService);
+    onIdle().then(() => renderer.warmUp());
   }
 
   submit() {
