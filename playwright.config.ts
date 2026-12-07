@@ -18,17 +18,17 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   projects: [
-    // The playback tests really play the piano, so the browsers are muted
+    // (the tests silence audio themselves, see e2e/fixtures.ts)
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], launchOptions: { args: [ '--mute-audio' ] }},
+      use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' }}},
+      use: { ...devices['Desktop Firefox'] },
     },
     {
-      // Safari has no requestIdleCallback, so this also covers the idle fallback. WebKit has no mute option.
+      // Safari has no requestIdleCallback, so this also covers the idle fallback
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
     },
