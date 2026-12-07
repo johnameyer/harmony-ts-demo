@@ -1,9 +1,9 @@
 import { Component, ElementRef, AfterViewInit, ViewEncapsulation, input, viewChild, output, inject, signal, computed, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CompleteChord } from 'harmony-ts';
-import { Observable, auditTime, catchError, distinctUntilChanged, EMPTY, filter, from, startWith, switchMap } from 'rxjs';
+import { Observable, Subject, auditTime, catchError, distinctUntilChanged, EMPTY, filter, finalize, from, map, startWith, switchMap, take, timer } from 'rxjs';
 
-import { init, playNotes, releaseAll } from './player';
+import { PlayerService } from './player.service';
 import { noteId, toMei } from './mei';
 import { RendererService } from '../renderer/renderer.service';
 
@@ -16,15 +16,17 @@ import { RendererService } from '../renderer/renderer.service';
 })
 export class SolutionRendererComponent implements AfterViewInit {
 
-  readonly result = input<CompleteChord[]>(undefined);
+  readonly result = input.required<CompleteChord[]>();
 
-  readonly score = viewChild<ElementRef<HTMLElement>>('score');
+  readonly score = viewChild.required<ElementRef<HTMLElement>>('score');
 
   readonly delete = output();
 
   protected readonly error = signal('');
 
   private readonly renderer = inject(RendererService);
+
+  private readonly player = inject(PlayerService);
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -35,6 +37,26 @@ export class SolutionRendererComponent implements AfterViewInit {
   private readonly mei = computed(() => toMei(this.result(), this.prefix));
 
   private playing: number | undefined;
+
+  private readonly playRequests = new Subject<void>();
+
+  constructor() {
+    // Each Play restarts from the first chord, and deleting the solution stops playback
+    this.playRequests.pipe(
+      switchMap(() => from(this.player.load()).pipe(
+        // one chord a second, then a final tick to let the last chord ring before stopping
+        switchMap(() => timer(0, 1000).pipe(take(this.result().length + 1))),
+        map(tick => tick < this.result().length ? tick : undefined),
+        // also stops the sound and highlight if interrupted
+        finalize(() => this.sound(undefined)),
+        catchError(error => {
+          this.error.set('Could not load sounds: ' + error);
+          return EMPTY;
+        }),
+      )),
+      takeUntilDestroyed(),
+    ).subscribe(chord => this.sound(chord));
+  }
 
   ngAfterViewInit() {
     const container = this.score().nativeElement;
@@ -76,19 +98,20 @@ export class SolutionRendererComponent implements AfterViewInit {
     }
   }
 
-  async play() {
-    await init();
-    for(let tick = 0; tick <= this.result().length; tick++) {
-      setTimeout((x, chord) => {
-        releaseAll();
+  play() {
+    this.playRequests.next();
+  }
 
-        this.highlight(x - 1, false);
-        this.playing = chord !== undefined ? x : undefined;
-        if(chord !== undefined) {
-          this.highlight(x, true);
-          playNotes(chord.voices);
-        }
-      }, tick * 1000, tick, this.result()[tick]);
+  /** Plays and highlights the given chord, stopping whichever was playing. */
+  private sound(chord: number | undefined) {
+    this.player.releaseAll();
+    if(this.playing !== undefined) {
+      this.highlight(this.playing, false);
+    }
+    this.playing = chord;
+    if(chord !== undefined) {
+      this.highlight(chord, true);
+      this.player.play(this.result()[chord].voices);
     }
   }
 

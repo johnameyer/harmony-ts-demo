@@ -3,9 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { SolutionRendererComponent } from './solution-renderer.component';
 import { RendererService } from '../renderer/renderer.service';
 import { solve } from '../solver/solve';
+import { PlayerService } from './player.service';
 
 describe('SolutionRendererComponent', () => {
   let render: ReturnType<typeof vi.fn>;
+  let player: { load: ReturnType<typeof vi.fn>, play: ReturnType<typeof vi.fn>, releaseAll: ReturnType<typeof vi.fn> };
   let resize: (width: number) => void;
 
   beforeEach(() => {
@@ -13,7 +15,12 @@ describe('SolutionRendererComponent', () => {
 
     // Verovio runs in a web worker, which jsdom doesn't have
     render = vi.fn(async (mei: string, width: number) => `<svg data-width="${width}"></svg>`);
-    TestBed.configureTestingModule({ providers: [{ provide: RendererService, useValue: { render }}] });
+    // and Tone.js can't play audio in it
+    player = { load: vi.fn(async () => undefined), play: vi.fn(), releaseAll: vi.fn() };
+    TestBed.configureTestingModule({ providers: [
+      { provide: RendererService, useValue: { render }},
+      { provide: PlayerService, useValue: player },
+    ] });
 
     // jsdom doesn't lay anything out, so fake the container's width and its resize notifications
     let width = 600;
@@ -66,5 +73,52 @@ describe('SolutionRendererComponent', () => {
 
     expect(render).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.querySelector('.solution-score svg').dataset.width).toBe('400');
+  });
+
+  describe('playback', () => {
+    const highlighted = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement.querySelectorAll('.playing').length;
+
+    beforeEach(() => {
+      // render real-looking notes so highlighting has something to find
+      render.mockImplementation(async (mei: string) => `<svg>${[ ...mei.matchAll(/xml:id="([^"]+)"/g) ].map(([ , id ]) => `<g class="note" id="${id}"></g>`).join('')}</svg>`);
+    });
+
+    it('plays and highlights each chord in turn, then stops', async () => {
+      const fixture = await create();
+
+      fixture.componentInstance.play();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(player.play).toHaveBeenCalledTimes(1);
+      expect(highlighted(fixture)).toBe(4);
+
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(player.play).toHaveBeenCalledTimes(3);
+      expect(highlighted(fixture)).toBe(0);
+    });
+
+    it('restarts rather than overlapping when played again', async () => {
+      const fixture = await create();
+
+      fixture.componentInstance.play();
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.componentInstance.play();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      // two chords from the first play, then all three from the restart
+      expect(player.play).toHaveBeenCalledTimes(5);
+      expect(highlighted(fixture)).toBe(0);
+    });
+
+    it('stops when the solution is removed', async () => {
+      const fixture = await create();
+
+      fixture.componentInstance.play();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(player.play).toHaveBeenCalledTimes(1);
+      expect(player.releaseAll).toHaveBeenCalledTimes(2);
+    });
   });
 });
