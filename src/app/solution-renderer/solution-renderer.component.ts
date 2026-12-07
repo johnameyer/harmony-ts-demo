@@ -1,5 +1,7 @@
 import { Component, ElementRef, AfterViewInit, ViewEncapsulation, input, viewChild, output, inject, signal, computed, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CompleteChord } from 'harmony-ts';
+import { Observable, auditTime, catchError, distinctUntilChanged, EMPTY, filter, from, startWith, switchMap } from 'rxjs';
 
 import { init, playNotes, releaseAll } from './player';
 import { noteId, toMei } from './mei';
@@ -32,54 +34,40 @@ export class SolutionRendererComponent implements AfterViewInit {
 
   private readonly mei = computed(() => toMei(this.result(), this.prefix));
 
-  private renderedWidth = 0;
-
-  private latestRender = 0;
-
   private playing: number | undefined;
 
   ngAfterViewInit() {
-    // Re-render to fit whenever the available width changes, so the score wraps instead of shrinking
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const observer = new ResizeObserver(() => {
-      clearTimeout(timer);
-      // the first render happens straight away, later ones once resizing has settled
-      timer = setTimeout(() => this.render(), this.renderedWidth ? 150 : 0);
-    });
-    observer.observe(this.score().nativeElement);
-    this.destroyRef.onDestroy(() => {
-      observer.disconnect();
-      clearTimeout(timer);
-    });
-  }
-
-  private async render() {
     const container = this.score().nativeElement;
-    const width = container.clientWidth;
-    if(!width || width === this.renderedWidth) {
-      return;
-    }
-    this.renderedWidth = width;
-    const request = ++this.latestRender;
-    try {
-      const svg = await this.renderer.render(this.mei(), width);
-      if(request !== this.latestRender) {
-        // superseded by a render at a newer width
-        return;
-      }
+    const widths = new Observable<number>(subscriber => {
+      const observer = new ResizeObserver(() => subscriber.next(container.clientWidth));
+      observer.observe(container);
+      return () => observer.disconnect();
+    });
+
+    // Render to fit the available width, and again whenever it changes, so the score wraps instead of shrinking
+    widths.pipe(
+      // while resizing, re-render with the latest width at most every 150ms
+      auditTime(150),
+      // but render the initial width straight away
+      startWith(container.clientWidth),
+      filter(width => width > 0),
+      distinctUntilChanged(),
+      // a newer width discards any render still in flight
+      switchMap(width => from(this.renderer.render(this.mei(), width)).pipe(
+        catchError(error => {
+          this.error.set('Could not render solution: ' + error);
+          return EMPTY;
+        }),
+      )),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(svg => {
       // Verovio output is generated locally from our own MEI, so it's safe to insert directly
       container.innerHTML = svg;
       this.error.set('');
       if(this.playing !== undefined) {
         this.highlight(this.playing, true);
       }
-    } catch (e) {
-      if(request === this.latestRender) {
-        // let the next resize retry
-        this.renderedWidth = 0;
-        this.error.set('Could not render solution: ' + e);
-      }
-    }
+    });
   }
 
   private highlight(chord: number, on: boolean) {
