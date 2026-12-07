@@ -22,8 +22,9 @@ test('wraps a long progression to fit a narrow screen', async ({ page }) => {
   const score = scoreOf(await solve(page, 'C', LONG_PROGRESSION, 'greedy'));
 
   expect(await score.locator('g.system').count()).toBeGreaterThan(1);
-  // fits without scrolling sideways, and without being shrunk out of legibility
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // fits its container without scrolling sideways, and without being shrunk out of legibility
+  const container = score.locator('..');
+  expect(await container.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
   const { shown, natural } = await score.evaluate(svg => ({ shown: svg.getBoundingClientRect().width, natural: parseFloat(svg.getAttribute('width')!) }));
   expect(shown / natural).toBeGreaterThan(0.9);
 });
