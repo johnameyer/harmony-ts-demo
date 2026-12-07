@@ -1,6 +1,9 @@
 import { AbsoluteNote, Scale, Key, CompleteChord } from 'harmony-ts';
 
-import { el } from './xml';
+
+const MEI_NAMESPACE = 'http://www.music-encoding.org/ns/mei';
+
+const XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
 const MEI_ACCIDENTALS = { '-2': 'ff', '-1': 'f', 0: 'n', 1: 's', 2: 'x' };
 
@@ -34,6 +37,20 @@ function label(chord: CompleteChord) {
  * and the roman numerals below. Notes are given ids from {@link noteId} so they can be found in the rendered SVG.
  */
 export function toMei(result: CompleteChord[], prefix: string) {
+  const doc = document.implementation.createDocument(MEI_NAMESPACE, null);
+
+  // Creates an MEI element, leaving out undefined attributes
+  const el = (name: string, attributes: Record<string, string | number | undefined> = {}, ...children: (Node | string)[]) => {
+    const element = doc.createElementNS(MEI_NAMESPACE, name);
+    for(const [ attribute, value ] of Object.entries(attributes)) {
+      if(value !== undefined) {
+        element.setAttributeNS(attribute.startsWith('xml:') ? XML_NAMESPACE : null, attribute, String(value));
+      }
+    }
+    element.append(...children);
+    return element;
+  };
+
   const scale = result[0].romanNumeral.scale;
   const accidentalsInScale = Scale.getNotesOfScale(scale).reduce((agg, item) => ({ ...agg, [item.letterName]: item.accidental }), {});
   const runningAccidentals = { 1: {}, 2: {}};
@@ -70,7 +87,7 @@ export function toMei(result: CompleteChord[], prefix: string) {
     el('harm', { tstamp: 1, staff: 2, place: 'below' }, label(chord)),
   );
 
-  const mei = el('mei', { xmlns: 'http://www.music-encoding.org/ns/mei', meiversion: '5.0' },
+  const mei = el('mei', { meiversion: '5.0' },
     el('meiHead', {}, el('fileDesc', {}, el('titleStmt', {}, el('title')), el('pubStmt'))),
     el('music', {}, el('body', {}, el('mdiv', {}, el('score', {},
       // measures are only there to allow line breaks, so their numbers mean nothing to the reader
@@ -84,5 +101,6 @@ export function toMei(result: CompleteChord[], prefix: string) {
     )))),
   );
 
-  return '<?xml version="1.0" encoding="UTF-8"?>' + mei;
+  doc.append(mei);
+  return new XMLSerializer().serializeToString(doc);
 }
