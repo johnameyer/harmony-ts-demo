@@ -31,7 +31,7 @@ export class RendererService {
 
   private getWorker() {
     if(!this.worker) {
-      this.worker = new Worker(new URL('../render.worker', import.meta.url), { type: 'module' });
+      this.worker = new Worker(new URL('./renderer.worker', import.meta.url), { type: 'module' });
       this.worker.onmessage = ({ data }) => {
         const request = this.pending.get(data.id);
         this.pending.delete(data.id);
