@@ -23,8 +23,15 @@ const toolkit = createVerovioModule().then(module => {
 
 // Renders MEI as SVG, wrapping onto new systems to fit within the given width in pixels
 addEventListener('message', async ({ data: { id, mei, width }}) => {
+  let tk: VerovioToolkit;
   try {
-    const tk = await toolkit;
+    tk = await toolkit;
+  } catch (error) {
+    // Verovio couldn't start, so this worker can never render; the service replaces it
+    postMessage({ id, error: 'Could not load Verovio: ' + error, fatal: true });
+    return;
+  }
+  try {
     // pageWidth is in Verovio's units, before scaling
     tk.setOptions({ pageWidth: Math.round(width * 100 / SCALE) });
     if(!tk.loadData(mei)) {

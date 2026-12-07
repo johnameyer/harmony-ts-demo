@@ -1,6 +1,9 @@
 <div #score class="solution-score"></div>
-@if (error()) {
-  <p>{{ error() }}</p>
+@if (renderError()) {
+  <p>{{ renderError() }}</p>
+}
+@if (playError()) {
+  <p>{{ playError() }}</p>
 }
 <button (click)="play()">Play</button>
 <button (click)="delete.emit()">Delete</button>

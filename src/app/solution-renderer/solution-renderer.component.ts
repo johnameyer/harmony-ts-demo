@@ -1,10 +1,10 @@
-import { Component, ElementRef, AfterViewInit, ViewEncapsulation, input, viewChild, output, inject, signal, computed, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, ElementRef, AfterViewInit, ViewEncapsulation, input, viewChild, output, inject, signal, computed, DestroyRef, WritableSignal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { CompleteChord } from 'harmony-ts';
-import { Observable, Subject, auditTime, catchError, distinctUntilChanged, EMPTY, filter, finalize, from, map, startWith, switchMap, take, timer } from 'rxjs';
+import { Observable, Subject, auditTime, catchError, combineLatest, distinctUntilChanged, EMPTY, filter, finalize, from, map, startWith, switchMap, take, tap, timer } from 'rxjs';
 
 import { PlayerService } from './player.service';
-import { noteId, toMei } from './mei';
+import { chordNoteIds, toMei } from './mei';
 import { RendererService } from '../renderer/renderer.service';
 
 @Component({
@@ -22,7 +22,9 @@ export class SolutionRendererComponent implements AfterViewInit {
 
   readonly delete = output();
 
-  protected readonly error = signal('');
+  protected readonly renderError = signal('');
+
+  protected readonly playError = signal('');
 
   private readonly renderer = inject(RendererService);
 
@@ -34,7 +36,7 @@ export class SolutionRendererComponent implements AfterViewInit {
   private readonly prefix = 's' + Math.random().toString(36)
     .substring(2, 12);
 
-  private readonly mei = computed(() => toMei(this.result(), this.prefix));
+  private readonly mei = toObservable(computed(() => toMei(this.result(), this.prefix)));
 
   private playing: number | undefined;
 
@@ -43,75 +45,86 @@ export class SolutionRendererComponent implements AfterViewInit {
   constructor() {
     // Each Play restarts from the first chord, and deleting the solution stops playback
     this.playRequests.pipe(
+      tap(() => this.playError.set('')),
       switchMap(() => from(this.player.load()).pipe(
         // one chord a second, then a final tick to let the last chord ring before stopping
         switchMap(() => timer(0, 1000).pipe(take(this.result().length + 1))),
         map(tick => tick < this.result().length ? tick : undefined),
         // also stops the sound and highlight if interrupted
         finalize(() => this.sound(undefined)),
-        catchError(error => {
-          this.error.set('Could not load sounds: ' + error);
-          return EMPTY;
-        }),
+        this.reportErrorTo(this.playError, 'load sounds'),
       )),
       takeUntilDestroyed(),
     ).subscribe(chord => this.sound(chord));
   }
 
   ngAfterViewInit() {
-    const container = this.score().nativeElement;
-    const widths = new Observable<number>(subscriber => {
-      const observer = new ResizeObserver(() => subscriber.next(container.clientWidth));
-      observer.observe(container);
-      return () => observer.disconnect();
-    });
-
-    // Render to fit the available width, and again whenever it changes, so the score wraps instead of shrinking
-    widths.pipe(
-      // while resizing, re-render with the latest width at most every 150ms
-      auditTime(150),
-      // but render the initial width straight away
-      startWith(container.clientWidth),
-      filter(width => width > 0),
-      distinctUntilChanged(),
-      // a newer width discards any render still in flight
-      switchMap(width => from(this.renderer.render(this.mei(), width)).pipe(
-        catchError(error => {
-          this.error.set('Could not render solution: ' + error);
-          return EMPTY;
-        }),
+    // Render to fit the available width, and again whenever it or the solution changes, so the score wraps instead of shrinking
+    combineLatest([ this.mei, this.observeWidth(this.score().nativeElement) ]).pipe(
+      // a newer render discards any still in flight
+      switchMap(([ mei, width ]) => from(this.renderer.render(mei, width)).pipe(
+        this.reportErrorTo(this.renderError, 'render solution'),
       )),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(svg => {
-      // Verovio output is generated locally from our own MEI, so it's safe to insert directly
-      container.innerHTML = svg;
-      this.error.set('');
-      if(this.playing !== undefined) {
-        this.highlight(this.playing, true);
-      }
-    });
-  }
-
-  private highlight(chord: number, on: boolean) {
-    for(let voice = 0; voice < 4; voice++) {
-      this.score().nativeElement.querySelector('#' + noteId(this.prefix, voice, chord))?.classList.toggle('playing', on);
-    }
+    )
+      .subscribe(svg => this.show(svg));
   }
 
   play() {
     this.playRequests.next();
   }
 
+  /** The element's width: straight away, then the latest at most every 150ms while it's being resized. */
+  private observeWidth(element: HTMLElement) {
+    return new Observable<number>(subscriber => {
+      const observer = new ResizeObserver(() => subscriber.next(element.clientWidth));
+      observer.observe(element);
+      return () => observer.disconnect();
+    }).pipe(
+      auditTime(150),
+      startWith(element.clientWidth),
+      filter(width => width > 0),
+      distinctUntilChanged(),
+    );
+  }
+
+  /** Records an error in `error` and stops, rather than ending the stream it's in. */
+  private reportErrorTo<T>(error: WritableSignal<string>, action: string) {
+    return catchError<T, Observable<never>>(cause => {
+      error.set(`Could not ${action}: ${cause}`);
+      return EMPTY;
+    });
+  }
+
+  private show(svg: string) {
+    // Verovio output is generated locally from our own MEI, so it's safe to insert directly
+    this.score().nativeElement.innerHTML = svg;
+    this.renderError.set('');
+    // the new SVG has lost any highlight
+    this.setPlaying(this.playing);
+  }
+
   /** Plays and highlights the given chord, stopping whichever was playing. */
   private sound(chord: number | undefined) {
     this.player.releaseAll();
-    if(this.playing !== undefined) {
-      this.highlight(this.playing, false);
-    }
-    this.playing = chord;
+    this.setPlaying(chord);
     if(chord !== undefined) {
-      this.highlight(chord, true);
       this.player.play(this.result()[chord].voices);
+    }
+  }
+
+  private setPlaying(chord: number | undefined) {
+    this.highlight(this.playing, false);
+    this.playing = chord;
+    this.highlight(chord, true);
+  }
+
+  private highlight(chord: number | undefined, on: boolean) {
+    if(chord === undefined) {
+      return;
+    }
+    for(const id of chordNoteIds(this.prefix, chord)) {
+      this.score().nativeElement.querySelector('#' + id)?.classList.toggle('playing', on);
     }
   }
 

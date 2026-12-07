@@ -17,7 +17,9 @@ export class RendererService {
 
   /** Starts loading Verovio ahead of the first render, which happens as soon as the worker starts. */
   warmUp() {
-    this.getWorker();
+    if(typeof Worker !== 'undefined') {
+      this.getWorker();
+    }
   }
 
   /** Renders MEI as SVG, wrapping to fit within `width` pixels. */
@@ -33,6 +35,10 @@ export class RendererService {
     if(!this.worker) {
       this.worker = new Worker(new URL('./renderer.worker', import.meta.url), { type: 'module' });
       this.worker.onmessage = ({ data }) => {
+        if(data.fatal) {
+          this.discardWorker(data.error);
+          return;
+        }
         const request = this.pending.get(data.id);
         this.pending.delete(data.id);
         if(data.error) {
@@ -41,16 +47,19 @@ export class RendererService {
           request?.resolve(data.svg);
         }
       };
-      this.worker.onerror = event => {
-        // The worker couldn't load, e.g. Verovio failed to download. Fail what's waiting and start a fresh worker next time.
-        this.worker?.terminate();
-        this.worker = undefined;
-        for(const request of this.pending.values()) {
-          request.reject(event.message || 'Could not load the renderer');
-        }
-        this.pending.clear();
-      };
+      // The worker couldn't load, e.g. Verovio failed to download
+      this.worker.onerror = event => this.discardWorker(event.message || 'Could not load the renderer');
     }
     return this.worker;
+  }
+
+  /** Fails everything waiting on a worker that can't render, so the next render starts a fresh one. */
+  private discardWorker(reason: string) {
+    this.worker?.terminate();
+    this.worker = undefined;
+    for(const request of this.pending.values()) {
+      request.reject(reason);
+    }
+    this.pending.clear();
   }
 }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { SolutionRendererComponent } from './solution-renderer.component';
 import { RendererService } from '../renderer/renderer.service';
 import { solve } from '../solver/solve';
+import { solveParams } from '../solver/testing';
 import { PlayerService } from './player.service';
 
 describe('SolutionRendererComponent', () => {
@@ -51,7 +52,7 @@ describe('SolutionRendererComponent', () => {
 
   const create = async () => {
     const fixture = TestBed.createComponent(SolutionRendererComponent);
-    fixture.componentRef.setInput('result', solve({ key: 'C', minor: undefined, numerals: [ 'I', 'V', 'I' ], soprano: [], bass: [], canModulate: false, useProgressions: false, spacing: '', search: 'default' }));
+    fixture.componentRef.setInput('result', solve(solveParams({ numerals: [ 'I', 'V', 'I' ] })));
     fixture.detectChanges();
     await vi.runAllTimersAsync();
     return fixture;
@@ -73,6 +74,17 @@ describe('SolutionRendererComponent', () => {
 
     expect(render).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.querySelector('.solution-score svg').dataset.width).toBe('400');
+  });
+
+  it('re-renders when the solution changes', async () => {
+    const fixture = await create();
+
+    fixture.componentRef.setInput('result', solve(solveParams({ numerals: [ 'I', 'IV', 'V', 'I' ] })));
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(render.mock.calls[1][0].match(/<note /g)).toHaveLength(16);
   });
 
   describe('playback', () => {
@@ -107,6 +119,20 @@ describe('SolutionRendererComponent', () => {
       // two chords from the first play, then all three from the restart
       expect(player.play).toHaveBeenCalledTimes(5);
       expect(highlighted(fixture)).toBe(0);
+    });
+
+    it('keeps a playback error when the score is re-rendered', async () => {
+      player.load.mockRejectedValue('offline');
+      const fixture = await create();
+
+      fixture.componentInstance.play();
+      await vi.runAllTimersAsync();
+      resize(400);
+      await vi.runAllTimersAsync();
+      fixture.detectChanges();
+
+      expect(render).toHaveBeenCalledTimes(2);
+      expect(fixture.nativeElement.textContent).toContain('Could not load sounds: offline');
     });
 
     it('stops when the solution is removed', async () => {
