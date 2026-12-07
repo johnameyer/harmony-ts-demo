@@ -33,7 +33,7 @@ export class RendererService {
 
   private getWorker() {
     if(!this.worker) {
-      this.worker = new Worker(new URL('./renderer.worker', import.meta.url), { type: 'module' });
+      this.worker = new Worker(new URL('./renderer.worker', import.meta.url), { type: 'module', name: 'renderer' });
       this.worker.onmessage = ({ data }) => {
         if(data.fatal) {
           this.discardWorker(data.error);

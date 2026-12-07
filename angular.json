@@ -111,8 +111,21 @@
           "options": {
             "lintFilePatterns": [
               "src/**/*.ts",
-              "src/**/*.html"
+              "src/**/*.html",
+              "e2e/**/*.ts"
             ]
+          }
+        },
+        "e2e": {
+          "builder": "playwright-ng-schematics:playwright",
+          "options": {
+            "devServerTarget": "harmony-ts-demo:serve",
+            "port": 4201
+          },
+          "configurations": {
+            "production": {
+              "devServerTarget": "harmony-ts-demo:serve:production"
+            }
           }
         }
       }
@@ -121,7 +134,8 @@
   "cli": {
     "analytics": "e1257aff-448b-49d3-bd94-601fc462bf0a",
     "schematicCollections": [
-      "angular-eslint"
+      "angular-eslint",
+      "playwright-ng-schematics"
     ]
   }
 }
