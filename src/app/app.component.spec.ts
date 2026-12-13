@@ -33,18 +33,20 @@ describe('AppComponent', () => {
 
   it('loads a sample into the form', () => {
     const app = TestBed.createComponent(AppComponent).componentInstance;
+    app['parameters'].update(parameters => ({ ...parameters, soprano: 'C5' }));
 
-    app.selectSample({ value: '1' } as HTMLSelectElement);
+    app.loadSample(1);
 
-    expect(app.params.getRawValue()).toEqual(expect.objectContaining({ key: 'Fm', numerals: 'i viio7 i iio6 i64 viio7/V i64 V7 i' }));
+    // replacing what was entered, not merging with it
+    expect(app['parameters']()).toEqual(expect.objectContaining({ key: 'Fm', numerals: 'i viio7 i iio6 i64 viio7/V i64 V7 i', soprano: '' }));
   });
 
-  it('parses the form when submitting', () => {
+  it('parses the parameters when solving', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const solve = vi.spyOn(TestBed.inject(SolverService), 'solve').mockResolvedValue(undefined);
 
-    fixture.componentInstance.params.patchValue({ key: 'Bm', numerals: ' V i', soprano: 'F#5 D5' });
-    fixture.componentInstance.submit();
+    fixture.componentInstance['parameters'].update(parameters => ({ ...parameters, key: 'Bm', numerals: ' V i', soprano: 'F#5 D5' }));
+    fixture.componentInstance.solve();
 
     expect(solve).toHaveBeenCalledWith(expect.objectContaining({ key: 'B', minor: '', numerals: [ 'i', 'V', 'i' ], soprano: [ 'F#5', 'D5' ] }));
   });
@@ -57,8 +59,8 @@ describe('AppComponent', () => {
     vi.spyOn(solver, 'solve').mockResolvedValueOnce(first)
       .mockResolvedValueOnce(second);
 
-    await fixture.componentInstance.submit();
-    await fixture.componentInstance.submit();
+    await fixture.componentInstance.solve();
+    await fixture.componentInstance.solve();
     expect(fixture.componentInstance['results']()).toEqual([ second, first ]);
 
     fixture.componentInstance.delete(0);

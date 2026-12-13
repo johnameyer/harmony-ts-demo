@@ -1,30 +1,48 @@
 import { Component, inject, onIdle, signal } from '@angular/core';
+import { form, FormField, FormRoot } from '@angular/forms/signals';
+import { CompleteChord } from 'harmony-ts';
+
 import { SolutionRendererComponent } from './solution-renderer/solution-renderer.component';
-import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SolverService } from './solver/solver.service';
 import { RendererService } from './renderer/renderer.service';
-import { CompleteChord } from 'harmony-ts';
+
+/** The solver parameters as entered in the form. */
+interface Parameters {
+  key: string;
+  numerals: string;
+  soprano: string;
+  bass: string;
+  spacing: string;
+  useProgressions: boolean;
+  canModulate: boolean;
+  endCadence: string;
+  search: string;
+}
+
+const DEFAULT_PARAMETERS: Parameters = {
+  key: 'C',
+  numerals: '',
+  soprano: '',
+  bass: '',
+  spacing: '',
+  useProgressions: false,
+  canModulate: false,
+  endCadence: '',
+  search: 'default',
+};
 
 @Component({
   selector: 'harmony-ts-demo-root',
   templateUrl: './app.component.html',
   styleUrls: [ './app.component.scss' ],
-  imports: [ SolutionRendererComponent, ReactiveFormsModule ],
+  imports: [ SolutionRendererComponent, FormField, FormRoot ],
 })
 export class AppComponent {
-  params = new FormGroup({
-    key: new FormControl('C', { nonNullable: true }),
-    numerals: new FormControl('', { nonNullable: true }),
-    soprano: new FormControl('', { nonNullable: true }),
-    bass: new FormControl('', { nonNullable: true }),
-    spacing: new FormControl('', { nonNullable: true }),
-    useProgressions: new FormControl(false, { nonNullable: true }),
-    canModulate: new FormControl(false, { nonNullable: true }),
-    endCadence: new FormControl('', { nonNullable: true }),
-    search: new FormControl('default', { nonNullable: true }),
-  });
-  
-  samples: (typeof this.params['value'])[] = [
+  protected readonly parameters = signal({ ...DEFAULT_PARAMETERS });
+
+  protected readonly params = form(this.parameters, { submission: { action: async () => this.solve() }});
+
+  protected readonly samples: Partial<Parameters>[] = [
     { key: 'D', numerals: 'I vi I6 viio65/ii ii ii65 I64 V7 I' }, 
     { key: 'Fm', numerals: 'i viio7 i iio6 i64 viio7/V i64 V7 i' },
     { key: 'Bbm', numerals: 'i ii042 V65 i iv6 V IV6 V65 i' },
@@ -36,18 +54,11 @@ export class AppComponent {
     { key: 'Dm', numerals: 'i iv65 VII III65 VI ii065 i64 V' }, // sequence
     { key: 'C#m', numerals: 'i v6 VI III6 iv viio7/V i64 V' }, // sequence
   ];
-  
-  selectSample(element: HTMLSelectElement) {
-    this.params.reset();
-    this.params.patchValue(this.samples[element.value]);
 
-    return false;
-  }
-  
   /** Solutions so far, newest first. */
   protected readonly results = signal<CompleteChord[][]>([]);
 
-  protected solver = inject(SolverService);
+  protected readonly solver = inject(SolverService);
 
   constructor() {
     // Load Verovio once the browser is idle, so the first solution doesn't wait on it
@@ -55,24 +66,23 @@ export class AppComponent {
     onIdle().then(() => renderer.warmUp());
   }
 
-  async submit() {
-    const values = this.params.getRawValue();
-    
+  loadSample(index: number) {
+    this.parameters.set({ ...DEFAULT_PARAMETERS, ...this.samples[index] });
+  }
+
+  async solve() {
+    const values = this.parameters();
+
     const numerals = values.numerals.split(' ');
     const soprano = values.soprano.split(' ');
     const bass = values.bass.split(' ');
     const [ key, minor ] = values.key.split('m');
     numerals[0] = numerals[0]?.length ? numerals[0] : (minor === undefined ? 'I' : 'i');
-    
+
     const solution = await this.solver.solve({ ...values, numerals, soprano, bass, key, minor });
     if(solution) {
       this.results.update(results => [ solution, ...results ]);
     }
-  }
-  
-  stop() {
-    this.solver.stop();
-    return false;
   }
 
   delete(index: number) {

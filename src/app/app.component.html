@@ -1,43 +1,43 @@
-<form id="params" [formGroup]="params" autocapitalize="none" autocomplete="off">
+<form id="params" [formRoot]="params" autocapitalize="none" autocomplete="off">
   <div class="d-block">
     <label for="key">Enter key: </label>
-    <input id="key" formControlName="key">
+    <input id="key" [formField]="params.key">
     <p style="color: grey; font-size: 10pt">For example: Bm</p>
   </div>
   <div class="d-block">
     <label for="numerals">Enter Roman Numerals (optional): </label>
-    <input id="numerals" formControlName="numerals">
+    <input id="numerals" [formField]="params.numerals">
     <p style="color: grey; font-size: 10pt">For example: I ii65 V V42 I6 vi I64 V I</p>
   </div>
   <div class="d-block">
     <label for="soprano">Enter Soprano Line (optional): </label>
-    <input id="soprano" formControlName="soprano">
+    <input id="soprano" [formField]="params.soprano">
     <p style="color: grey; font-size: 10pt">For example: C5 C#5 D5 C5 C5 B4 C5</p>
     <p style="color: grey; font-size: 10pt">For example: E F G A G</p>
   </div>
   <div class="d-block">
     <label for="bass">Enter Bass Line (optional): </label>
-    <input id="bass" formControlName="bass">
+    <input id="bass" [formField]="params.bass">
     <p style="color: grey; font-size: 10pt">For example: C3 C#3 D3 G2</p>
     <p style="color: grey; font-size: 10pt">For example: C B A G</p>
   </div>
   <div class="d-block">
     <label for="spacing">Enter Starting Spacing (optional): </label>
-    <input id="spacing" formControlName="spacing">
+    <input id="spacing" [formField]="params.spacing">
     <p style="color: grey; font-size: 10pt">For example: C5 G4 E4 C4</p>
   </div>
   <p style="color: grey; font-size: 10pt">Note that spacing, if provided, overrides soprano for first chord</p>
   <div class="d-block">
     <label for="useProgressions">Check progressions against known progressions: </label>
-    <input id="useProgressions" formControlName="useProgressions" type="checkbox">
+    <input id="useProgressions" [formField]="params.useProgressions" type="checkbox">
   </div>
   <div class="d-block">
     <label for="canModulate">Can modulate: </label>
-    <input id="canModulate" formControlName="canModulate" type="checkbox">
+    <input id="canModulate" [formField]="params.canModulate" type="checkbox">
   </div>
   <div class="d-block">
     <label for="search">Search mode: </label>
-    <select id="search" formControlName="search">
+    <select id="search" [formField]="params.search">
       <option value="default">Default</option>
       <option value="depth">Depth (Best)</option>
       <option value="greedy">Greedy (Fastest)</option>
@@ -45,7 +45,7 @@
   </div>
   <div class="d-block">
     <label for="endCadence">Ending Cadence: </label>
-    <select id="endCadence" formControlName="endCadence">
+    <select id="endCadence" [formField]="params.endCadence">
       <option value="">Null</option>
       <option value="pac">PAC</option>
       <option value="iac">IAC</option>
@@ -54,9 +54,9 @@
     </select>
   </div>
   @if (solver.running()) {
-    <button (click)="stop()">Stop</button>
+    <button type="button" (click)="solver.stop()">Stop</button>
   } @else {
-    <button (click)="submit()">Submit</button>
+    <button type="submit">Submit</button>
   }
 </form>
 
@@ -71,7 +71,7 @@
     }
   </select>
 
-  <button (click)="selectSample(sample)">Load Parameters</button>
+  <button type="button" (click)="loadSample(+sample.value)">Load Parameters</button>
 </form>
 
 <p>{{ solver.error() }}</p>
