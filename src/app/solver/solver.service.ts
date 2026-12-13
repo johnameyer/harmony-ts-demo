@@ -3,7 +3,7 @@ import { BehaviorSubject, Observable, Subject, tap } from 'rxjs';
 import { Params, solve } from './solve';
 import { CompleteChord, AbsoluteNote, RomanNumeral } from 'harmony-ts';
 
-const getWorker = () => new Worker(new URL('../app.worker', import.meta.url), { type: 'module' });
+const getWorker = () => new Worker(new URL('../app.worker', import.meta.url), { type: 'module', name: 'solver' });
 
 @Injectable({
   providedIn: 'root',

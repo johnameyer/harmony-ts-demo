@@ -10,6 +10,13 @@ form {
     border: 1px black solid;
     padding: 10px;
     width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+// WebKit sizes a select to its longest option, which for the samples is wider than a phone
+select {
+    max-width: 100%;
 }
 
 #params input, #params select {
