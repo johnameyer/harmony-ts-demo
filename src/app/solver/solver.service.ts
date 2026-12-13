@@ -1,86 +1,79 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, Subject, tap } from 'rxjs';
-import { Params, solve } from './solve';
-import { CompleteChord, AbsoluteNote, RomanNumeral } from 'harmony-ts';
+import { Injectable, signal } from '@angular/core';
+import { CompleteChord } from 'harmony-ts';
 
-const getWorker = () => new Worker(new URL('../app.worker', import.meta.url), { type: 'module', name: 'solver' });
+import { deserializeSolution, Params } from './solve';
 
+/** Solves progressions in a web worker, so that a long search doesn't freeze the page. */
 @Injectable({
   providedIn: 'root',
 })
 export class SolverService {
 
-  private runningStatus = new BehaviorSubject<boolean>(false);
+  private readonly runningState = signal(false);
 
-  private results = new Subject<CompleteChord[]>();
+  private readonly errorState = signal('');
 
-  private error = new Subject<string>();
+  /** Whether a solve is in progress. */
+  readonly running = this.runningState.asReadonly();
 
-  worker = typeof Worker !== 'undefined' ? getWorker() : undefined;
+  /** Why the last solve didn't produce a solution, if it didn't. */
+  readonly error = this.errorState.asReadonly();
 
+  private worker: Worker | undefined;
+
+  private pending: ((solution: CompleteChord[] | undefined) => void) | undefined;
+
+  /** Solves the progression, resolving with the solution, or undefined if there isn't one or it was stopped. */
+  solve(params: Params): Promise<CompleteChord[] | undefined> {
+    // only one solve at a time
+    this.stop();
+    this.runningState.set(true);
+    this.errorState.set('');
+    return new Promise(resolve => {
+      this.pending = resolve;
+      this.getWorker().postMessage(params);
+    });
+  }
+
+  /** Stops the solve in progress. The worker can't be interrupted mid-search, so it is replaced. */
   stop() {
-    if(this.worker) {
-      this.worker.terminate();
-      this.worker = getWorker();
-    }
-    this.runningStatus.next(false);
-  }
-
-  constructor() {
-    this.runningStatus.pipe(tap(console.log));
-  }
-
-  isRunning(): Observable<boolean> {
-    return this.runningStatus;
-  }
-
-  getResults(): Observable<CompleteChord[]> {
-    return this.results;
-  }
-
-  getError(): Observable<string> {
-    return this.error;
-  }
-
-  solve(params: Params) {
-    console.log(params);
-    setTimeout(() => {
-      this.invokeWebWorkerOrRun(params);
-    }, 0);
-  }
-
-  wrap(fun: () => CompleteChord[]) {
-    try {
-      const result = fun();
-
-      if(result) {
-        this.results.next(result);
-      } else {
-        this.error.next('Could not find solution');
-      }
-    } catch (e) {
-      this.error.next('Error: ' + e);
-    } finally {
-      this.runningStatus.next(false);
+    if(this.pending) {
+      this.discardWorker();
+      this.finish(undefined, '');
     }
   }
 
-  invokeWebWorkerOrRun(params: Params) {
-    this.error.next('');
-    this.runningStatus.next(true);
-
-    if(this.worker) {
-      this.worker.onmessage = ({ data }) => (this.wrap(() => {
-        if(!data.error) {
-          return data.result?.map(chord => new CompleteChord(chord.voices.map(AbsoluteNote.fromString), RomanNumeral.fromString(chord.romanNumeral, chord.scale), chord.flags));
+  private getWorker() {
+    if(!this.worker) {
+      this.worker = new Worker(new URL('../app.worker', import.meta.url), { type: 'module', name: 'solver' });
+      this.worker.onmessage = ({ data }) => {
+        if(data.error) {
+          this.finish(undefined, 'Error: ' + data.error);
+        } else if(!data.solution) {
+          this.finish(undefined, 'Could not find solution');
         } else {
-          throw data.error;
+          this.finish(deserializeSolution(data.solution), '');
         }
-      }));
-      this.worker.postMessage(params);
-    } else {
-      // Web Workers are not supported in this environment.
-      this.wrap(() => solve(params));
+      };
+      // the worker couldn't load
+      this.worker.onerror = event => {
+        this.discardWorker();
+        this.finish(undefined, 'Error: ' + (event.message || 'could not start the solver'));
+      };
     }
+    return this.worker;
+  }
+
+  private discardWorker() {
+    this.worker?.terminate();
+    this.worker = undefined;
+  }
+
+  private finish(solution: CompleteChord[] | undefined, error: string) {
+    this.runningState.set(false);
+    this.errorState.set(error);
+    const resolve = this.pending;
+    this.pending = undefined;
+    resolve?.(solution);
   }
 }

@@ -35,3 +35,21 @@ test('lists the newest solution first, and deletes solutions', async ({ page }) 
   await expect(solutions(page)).toHaveCount(1);
   await expect(numerals(solutions(page).first()).first()).toHaveText('I');
 });
+
+test('stops a long-running solve', async ({ page }) => {
+  await page.goto('/');
+  // the longest sample with the exhaustive search takes minutes
+  await page.selectOption('#sample', { label: 'i viio65 i6 iv i ii042 V6 i i6 V65/iv iv V65/V i64 V7 i' });
+  await page.getByRole('button', { name: 'Load Parameters' }).click();
+  await page.selectOption('#search', 'depth');
+
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await page.getByRole('button', { name: 'Stop' }).click();
+
+  await expect(page.getByRole('button', { name: 'Submit' })).toBeVisible();
+  await expect(solutions(page)).toHaveCount(0);
+  await expect(page.getByText(/Could not|Error/)).toHaveCount(0);
+
+  // and solving works again afterwards
+  await solve(page, 'C', 'I IV V I');
+});

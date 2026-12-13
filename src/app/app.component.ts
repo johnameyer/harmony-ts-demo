@@ -1,10 +1,8 @@
-import { Component, ChangeDetectionStrategy, inject, onIdle } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, onIdle, signal } from '@angular/core';
 import { SolutionRendererComponent } from './solution-renderer/solution-renderer.component';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SolverService } from './solver/solver.service';
 import { RendererService } from './renderer/renderer.service';
-import { AsyncPipe } from '@angular/common';
 import { CompleteChord } from 'harmony-ts';
 
 @Component({
@@ -13,7 +11,7 @@ import { CompleteChord } from 'harmony-ts';
   styleUrls: [ './app.component.scss' ],
   // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- results arrive from a worker callback; needs signals before OnPush
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [ SolutionRendererComponent, ReactiveFormsModule, AsyncPipe ],
+  imports: [ SolutionRendererComponent, ReactiveFormsModule ],
 })
 export class AppComponent {
   params = new FormGroup({
@@ -48,22 +46,18 @@ export class AppComponent {
     return false;
   }
   
-  protected noWebworker = typeof Worker === 'undefined';
-
-  results: CompleteChord[][] = [];
+  /** Solutions so far, newest first. */
+  protected readonly results = signal<CompleteChord[][]>([]);
 
   protected solver = inject(SolverService);
 
   constructor() {
-    this.solver.getResults().pipe(takeUntilDestroyed())
-      .forEach(result => this.results = [ result, ...this.results ]);
-
     // Load Verovio once the browser is idle, so the first solution doesn't wait on it
     const renderer = inject(RendererService);
     onIdle().then(() => renderer.warmUp());
   }
 
-  submit() {
+  async submit() {
     const values = this.params.getRawValue();
     
     const numerals = values.numerals.split(' ');
@@ -72,9 +66,10 @@ export class AppComponent {
     const [ key, minor ] = values.key.split('m');
     numerals[0] = numerals[0]?.length ? numerals[0] : (minor === undefined ? 'I' : 'i');
     
-    this.solver.solve({ ...values, numerals, soprano, bass, key, minor });
-    
-    return false;
+    const solution = await this.solver.solve({ ...values, numerals, soprano, bass, key, minor });
+    if(solution) {
+      this.results.update(results => [ solution, ...results ]);
+    }
   }
   
   stop() {
@@ -83,6 +78,6 @@ export class AppComponent {
   }
 
   delete(index: number) {
-    this.results.splice(index, 1);
+    this.results.update(results => results.filter((_, i) => i !== index));
   }
 }

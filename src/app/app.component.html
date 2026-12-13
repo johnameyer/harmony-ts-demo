@@ -1,8 +1,3 @@
-
-@if (noWebworker) {
-  <p>Warning! No webworker support is detected for your browser so this will run in the main thread and cause the UI to freeze!</p>
-}
-
 <form id="params" [formGroup]="params" autocapitalize="none" autocomplete="off">
   <div class="d-block">
     <label for="key">Enter key: </label>
@@ -58,7 +53,7 @@
       <option value="dc">DC</option>
     </select>
   </div>
-  @if (solver.isRunning() | async) {
+  @if (solver.running()) {
     <button (click)="stop()">Stop</button>
   } @else {
     <button (click)="submit()">Submit</button>
@@ -79,7 +74,7 @@
   <button (click)="selectSample(sample)">Load Parameters</button>
 </form>
 
-<p>{{ solver.getError() | async }}</p>
-@for (result of results; track result; let i = $index) {
+<p>{{ solver.error() }}</p>
+@for (result of results(); track result; let i = $index) {
   <harmony-ts-demo-solution-renderer [result]="result" (delete)="delete(i)"></harmony-ts-demo-solution-renderer>
 }

@@ -1,16 +1,12 @@
 /// <reference lib="webworker" />
 
-import { solve } from './solver/solve';
+import { serializeSolution, solve } from './solver/solve';
 
 addEventListener('message', ({ data }) => {
   try {
-    postMessage({ result: solve(data)?.map(chord => ({
-      voices: chord.voices.map(voice => voice.name),
-      romanNumeral: chord.romanNumeral.name,
-      scale: chord.romanNumeral.scale,
-      flags: chord.flags,
-    })) });
+    const solution = solve(data);
+    postMessage({ solution: solution && serializeSolution(solution) });
   } catch (error) {
-    postMessage({ error });
+    postMessage({ error: String(error) });
   }
 });

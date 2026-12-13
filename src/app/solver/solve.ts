@@ -43,3 +43,24 @@ export function solve({ key, minor, numerals, soprano, bass, canModulate, usePro
   const result = flattenResult(iterator).next().value as CompleteChord[];
   return result;
 }
+
+/** A solution as plain data, which can be posted to and from a web worker. */
+export interface SerializedChord {
+  voices: string[];
+  romanNumeral: string;
+  scale: Scale;
+  flags: CompleteChord['flags'];
+}
+
+export function serializeSolution(solution: CompleteChord[]): SerializedChord[] {
+  return solution.map(chord => ({
+    voices: chord.voices.map(voice => voice.name),
+    romanNumeral: chord.romanNumeral.name,
+    scale: chord.romanNumeral.scale,
+    flags: chord.flags,
+  }));
+}
+
+export function deserializeSolution(solution: SerializedChord[]): CompleteChord[] {
+  return solution.map(chord => new CompleteChord(chord.voices.map(AbsoluteNote.fromString), RomanNumeral.fromString(chord.romanNumeral, chord.scale), chord.flags));
+}
