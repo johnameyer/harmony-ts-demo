@@ -13,7 +13,8 @@ export interface Params {
   search: string;
 }
 
-function noteFromString(note: string) {
+/** Parses a note, with or without an octave. Throws if it isn't one. */
+export function noteFromString(note: string) {
   if(note.match('[0-9]')) {
     return AbsoluteNote.fromString(note);
   }

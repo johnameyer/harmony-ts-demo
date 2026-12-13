@@ -66,4 +66,28 @@ describe('AppComponent', () => {
     fixture.componentInstance.delete(0);
     expect(fixture.componentInstance['results']()).toEqual([ first ]);
   });
+
+  it('validates the parameters with harmony-ts', () => {
+    const app = TestBed.createComponent(AppComponent).componentInstance;
+    const errors = (field: 'key' | 'numerals' | 'soprano' | 'bass' | 'spacing') => app['params'][field]()
+      .errors()
+      .map(error => error.message);
+    const enter = (values: object) => app['parameters'].update(parameters => ({ ...parameters, ...values }));
+
+    enter({ key: 'H', numerals: 'I X', soprano: 'C5 Q', bass: 'C B', spacing: 'C5 G4' });
+    expect(errors('key')).toEqual([ 'Enter a key, like C, Bb or F#m' ]);
+    // numerals can only be checked once there's a key
+    expect(errors('numerals')).toEqual([]);
+    expect(errors('soprano')).toEqual([ '"Q" isn\'t a note, like E, F# or Bb4' ]);
+    expect(errors('bass')).toEqual([]);
+    expect(errors('spacing')).toEqual([ 'Spacing needs four notes with octaves, like C5 G4 E4 C4' ]);
+
+    enter({ key: 'Bbm' });
+    expect(errors('key')).toEqual([]);
+    expect(errors('numerals')).toEqual([ '"X" isn\'t a roman numeral, like I, ii65 or V7/V' ]);
+
+    enter({ numerals: 'i V65/iv iv', soprano: '', spacing: 'F5 Db5 Bb4 Bb2' });
+    expect(app['params']().valid()).toBe(true);
+  });
 });
+

@@ -2,28 +2,33 @@
   <div class="d-block">
     <label for="key">Enter key: </label>
     <input id="key" [formField]="params.key">
+    <harmony-ts-demo-field-errors [field]="params.key" />
     <p style="color: grey; font-size: 10pt">For example: Bm</p>
   </div>
   <div class="d-block">
     <label for="numerals">Enter Roman Numerals (optional): </label>
     <input id="numerals" [formField]="params.numerals">
+    <harmony-ts-demo-field-errors [field]="params.numerals" />
     <p style="color: grey; font-size: 10pt">For example: I ii65 V V42 I6 vi I64 V I</p>
   </div>
   <div class="d-block">
     <label for="soprano">Enter Soprano Line (optional): </label>
     <input id="soprano" [formField]="params.soprano">
+    <harmony-ts-demo-field-errors [field]="params.soprano" />
     <p style="color: grey; font-size: 10pt">For example: C5 C#5 D5 C5 C5 B4 C5</p>
     <p style="color: grey; font-size: 10pt">For example: E F G A G</p>
   </div>
   <div class="d-block">
     <label for="bass">Enter Bass Line (optional): </label>
     <input id="bass" [formField]="params.bass">
+    <harmony-ts-demo-field-errors [field]="params.bass" />
     <p style="color: grey; font-size: 10pt">For example: C3 C#3 D3 G2</p>
     <p style="color: grey; font-size: 10pt">For example: C B A G</p>
   </div>
   <div class="d-block">
     <label for="spacing">Enter Starting Spacing (optional): </label>
     <input id="spacing" [formField]="params.spacing">
+    <harmony-ts-demo-field-errors [field]="params.spacing" />
     <p style="color: grey; font-size: 10pt">For example: C5 G4 E4 C4</p>
   </div>
   <p style="color: grey; font-size: 10pt">Note that spacing, if provided, overrides soprano for first chord</p>

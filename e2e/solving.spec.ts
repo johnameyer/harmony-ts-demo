@@ -53,3 +53,21 @@ test('stops a long-running solve', async ({ page }) => {
   // and solving works again afterwards
   await solve(page, 'C', 'I IV V I');
 });
+
+test('explains invalid parameters instead of solving them', async ({ page }) => {
+  await page.goto('/');
+  await page.fill('#key', 'H');
+  await page.fill('#numerals', 'I X I');
+  await page.getByRole('button', { name: 'Submit' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText([ 'Enter a key, like C, Bb or F#m' ]);
+  await expect(solutions(page)).toHaveCount(0);
+
+  // with a key, the numerals can be checked against it
+  await page.fill('#key', 'C');
+  await expect(page.getByRole('alert')).toHaveText([ '"X" isn\'t a roman numeral, like I, ii65 or V7/V' ]);
+
+  await page.fill('#numerals', 'I V I');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await submit(page);
+});
