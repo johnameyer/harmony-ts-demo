@@ -38,9 +38,6 @@ importers:
       verovio:
         specifier: ^6.4.1
         version: 6.4.1
-      zone.js:
-        specifier: ~0.15.0
-        version: 0.15.0
     devDependencies:
       '@angular-eslint/builder':
         specifier: 22.8.0
@@ -6347,4 +6344,5 @@ snapshots:
 
   zod@4.6.7: {}
 
-  zone.js@0.15.0: {}
+  zone.js@0.15.0:
+    optional: true

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, onIdle, signal } from '@angular/core';
+import { Component, inject, onIdle, signal } from '@angular/core';
 import { SolutionRendererComponent } from './solution-renderer/solution-renderer.component';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SolverService } from './solver/solver.service';
@@ -9,8 +9,6 @@ import { CompleteChord } from 'harmony-ts';
   selector: 'harmony-ts-demo-root',
   templateUrl: './app.component.html',
   styleUrls: [ './app.component.scss' ],
-  // eslint-disable-next-line @angular-eslint/prefer-on-push-component-change-detection -- results arrive from a worker callback; needs signals before OnPush
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [ SolutionRendererComponent, ReactiveFormsModule ],
 })
 export class AppComponent {

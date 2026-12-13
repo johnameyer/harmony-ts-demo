@@ -21,8 +21,7 @@ describe('AppComponent', () => {
   it('starts loading Verovio once the page is idle', async () => {
     vi.useFakeTimers();
     try {
-      const fixture = TestBed.createComponent(AppComponent);
-      await fixture.whenStable();
+      TestBed.createComponent(AppComponent);
       expect(warmUp).not.toHaveBeenCalled();
 
       await vi.runAllTimersAsync();
